@@ -59,7 +59,7 @@
 
     </div>
     <script>
-        const verifikasiId = "{{ session('verifikasi_login_id') }}";
+        const verifikasiId = @json(session('verifikasi_login_id'));
 
         setInterval(() => {
 
@@ -78,11 +78,16 @@
                         }
                     }
 
+                    if (data.status === 'expired') {
+                        window.location.href = "{{ route('login') }}";
+                    }
+
                     if (data.status === 'ditolak') {
                         window.location.href = "{{ route('login') }}?error=Permintaan login ditolak supervisor";
                     }
 
-                });
+                })
+                .catch(error => console.error('Gagal memeriksa status verifikasi login:', error));
 
         }, 3000);
     </script>

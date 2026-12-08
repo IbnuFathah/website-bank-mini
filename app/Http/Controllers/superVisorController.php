@@ -9,6 +9,7 @@ use App\Models\Rekening;
 use App\Exports\BuktiTfExport;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use App\Models\User;
 use App\Models\Nasabah;
 use App\Models\VerifikasiLogin;
@@ -27,6 +28,97 @@ use App\Models\data_tendik;
 
 class superVisorController extends Controller
 {
+    public function verifikasiBukuHilang()
+    {
+        $user = Auth::user();
+        $storage = Storage::build([
+            'driver' => 'local',
+            'root' => storage_path('app'),
+            'throw' => true,
+        ]);
+        $path = 'pengajuan_buku_hilang.json';
+        $items = $storage->exists($path)
+            ? json_decode($storage->get($path), true, 512, JSON_THROW_ON_ERROR)
+            : [];
+
+        if (!is_array($items)) {
+            throw new \UnexpectedValueException('Format file pengajuan buku hilang tidak valid.');
+        }
+
+        $pengajuanBukuHilang = collect($items)->map(function ($data) {
+            $item = (object) $data;
+            $rekening = Rekening::with('nasabah')->find($item->id_rekening ?? null);
+            $petugas = Petugas::with('user')->find($item->id_petugas ?? null);
+            $item->nama_nasabah = $rekening->nasabah->nama_nasabah ?? '-';
+            $item->no_rekening = $rekening->id ?? $item->id_rekening ?? '-';
+            $item->nama_petugas = $petugas->user->name ?? '-';
+            $item->waktu_pengajuan = !empty($item->created_at)
+                ? Carbon::parse($item->created_at)->format('d M Y, H:i')
+                : '-';
+
+            return $item;
+        });
+
+        return view('supervisor.verifikasi.bukuhilang', compact('user', 'pengajuanBukuHilang'));
+    }
+
+    public function setujuiBukuHilang(string $id)
+    {
+        $storage = Storage::build([
+            'driver' => 'local',
+            'root' => storage_path('app'),
+            'throw' => true,
+        ]);
+        $path = 'pengajuan_buku_hilang.json';
+        $items = $storage->exists($path)
+            ? json_decode($storage->get($path), true, 512, JSON_THROW_ON_ERROR)
+            : [];
+        $index = collect($items)->search(fn($item) => (string) ($item['id'] ?? '') === $id);
+
+        if ($index === false) {
+            abort(404);
+        }
+        if (($items[$index]['status'] ?? null) !== 'pending') {
+            return back()->with('error', 'Pengajuan ini sudah diverifikasi.');
+        }
+
+        DB::transaction(function () use ($storage, $path, &$items, $index) {
+            Rekening::findOrFail($items[$index]['id_rekening'])->update([
+                'buku_baru_transaksi_id' => $items[$index]['batas_transaksi_timestamp'] ?? null,
+            ]);
+            $items[$index]['status'] = 'disetujui';
+            $storage->put($path, json_encode($items, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        });
+
+        return back()->with('success', 'Pengajuan buku hilang disetujui.');
+    }
+
+    public function tolakBukuHilang(string $id)
+    {
+        $storage = Storage::build([
+            'driver' => 'local',
+            'root' => storage_path('app'),
+            'throw' => true,
+        ]);
+        $path = 'pengajuan_buku_hilang.json';
+        $items = $storage->exists($path)
+            ? json_decode($storage->get($path), true, 512, JSON_THROW_ON_ERROR)
+            : [];
+        $index = collect($items)->search(fn($item) => (string) ($item['id'] ?? '') === $id);
+
+        if ($index === false) {
+            abort(404);
+        }
+        if (($items[$index]['status'] ?? null) !== 'pending') {
+            return back()->with('error', 'Pengajuan ini sudah diverifikasi.');
+        }
+
+        $items[$index]['status'] = 'ditolak';
+        $storage->put($path, json_encode($items, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+
+        return back()->with('success', 'Pengajuan buku hilang ditolak.');
+    }
+
     public function index()
     {
         $user = Auth::user();

@@ -72,6 +72,7 @@ Route::middleware(['role:teller'])->group(function () {
 
     // Route History Nasabah
     Route::get('/teller/history-nasabah', [tellerController::class, 'historyNasabah'])->name('teller.history_nasabah');
+    Route::post('/teller/pengajuan-buku-hilang', [tellerController::class, 'pengajuanBukuHilang'])->name('teller.pengajuan-buku-hilang');
     // Route Cetak Buku Tabungan per Akun
     Route::get('/teller/cetak-buku/{id_rekening}', [App\Http\Controllers\tellerController::class, 'cetakBuku'])->name('teller.cetak_buku');
     Route::get('/teller/cetak-biodata/{id_rekening}', [tellerController::class, 'cetakBiodataBuku'])->name('teller.cetak_biodata');
@@ -149,6 +150,9 @@ Route::middleware(['role:supervisor'])->group(function () {
 
     //Verifikasi Login
     Route::get('/supervisor/verifikasi-login', [superVisorController::class, 'verifikasiLogin'])->name('supervisor.verifikasi.login');
+    Route::get('/supervisor/verifikasi/buku-hilang', [superVisorController::class, 'verifikasiBukuHilang'])->name('supervisor.verifikasi.buku-hilang');
+    Route::post('/supervisor/verifikasi/buku-hilang/{id}/setujui', [superVisorController::class, 'setujuiBukuHilang'])->name('supervisor.verifikasi.buku-hilang.setujui');
+    Route::post('/supervisor/verifikasi/buku-hilang/{id}/tolak', [superVisorController::class, 'tolakBukuHilang'])->name('supervisor.verifikasi.buku-hilang.tolak');
     Route::post('/supervisor/verifikasi-login/{id}/setujui', [superVisorController::class, 'setujuiLogin'])->name('supervisor.verifikasi.login.setujui');
     Route::post('/supervisor/verifikasi-login/{id}/tolak', [superVisorController::class, 'tolakLogin'])->name('supervisor.verifikasi.login.tolak');
     Route::delete('/supervisor/verifikasi/login/destroy-all', [SupervisorController::class, 'destroyAllLogin'])->name('supervisor.verifikasi.login.destroyAll');
@@ -191,16 +195,31 @@ Route::post('/reset-password', [lupaPasswordController::class, 'resetPassword'])
     ->name('password.update');
 
 
-Route::get('/cek-verifikasi-login/{id}', function ($id) {
-    $verifikasi = App\Models\VerifikasiLogin::findOrFail($id);
+Route::get('/cek-verifikasi-login/{id}', function (\Illuminate\Http\Request $request, $id) {
+    if ((string) session('verifikasi_login_id') !== (string) $id || !session()->has('user_id_verifikasi')) {
+        return response()->json(['status' => 'expired'], 401);
+    }
+
+    $verifikasi = VerifikasiLogin::where('id', $id)
+        ->where('user_id', session('user_id_verifikasi'))
+        ->first();
+
+    if (!$verifikasi) {
+        return response()->json(['status' => 'expired'], 401);
+    }
 
     if ($verifikasi->status === 'disetujui') {
-        $user = App\Models\User::find(session('user_id_verifikasi'));
-        Auth::login($user);
-
-        // Ambil role yang diminta saat login dari session
+        $user = User::find(session('user_id_verifikasi'));
         $roleName = session('role_verifikasi');
-        session(['active_role' => $roleName]); // Set session active_role untuk Middleware
+
+        if (!$user || !in_array($roleName, [$user->role->nama_role ?? null, $user->role2->nama_role ?? null], true)) {
+            return response()->json(['status' => 'expired'], 401);
+        }
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        session(['active_role' => $roleName]);
 
         return response()->json([
             'status' => 'approved',

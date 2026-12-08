@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 use App\Models\Rekening;
 use App\Models\Setoran;
@@ -26,6 +28,74 @@ use Illuminate\Support\Collection;
 
 class tellerController extends Controller
 {
+    public function pengajuanBukuHilang(Request $request)
+    {
+        $validated = $request->validate([
+            'id_rekening' => 'required|string|exists:rekening,id',
+        ]);
+
+        $petugas = Auth::user()->petugas;
+        if (!$petugas) {
+            return response()->json(['success' => false, 'message' => 'Data petugas tidak ditemukan.'], 403);
+        }
+
+        $storage = Storage::build([
+            'driver' => 'local',
+            'root' => storage_path('app'),
+            'throw' => true,
+        ]);
+        $path = 'pengajuan_buku_hilang.json';
+        $pengajuan = $storage->exists($path)
+            ? json_decode($storage->get($path), true, 512, JSON_THROW_ON_ERROR)
+            : [];
+
+        if (!is_array($pengajuan)) {
+            throw new \UnexpectedValueException('Format file pengajuan buku hilang tidak valid.');
+        }
+
+        foreach ($pengajuan as $item) {
+            if (($item['id_rekening'] ?? null) === $validated['id_rekening'] && ($item['status'] ?? null) === 'pending') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Masih ada pengajuan buku hilang yang menunggu verifikasi.',
+                ], 409);
+            }
+        }
+
+        $item = [
+            'id' => (string) Str::uuid(),
+            'id_rekening' => $validated['id_rekening'],
+            'id_petugas' => $petugas->id,
+            'batas_transaksi_timestamp' => $this->timestampTransaksiTerakhir($validated['id_rekening']),
+            'status' => 'pending',
+            'created_at' => now()->toDateTimeString(),
+        ];
+        $pengajuan[] = $item;
+
+        $storage->put($path, json_encode($pengajuan, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+
+        return response()->json(['success' => true, 'message' => 'Pengajuan buku hilang berhasil dikirim.']);
+    }
+
+    private function timestampTransaksiTerakhir(string $idRekening): ?int
+    {
+        $tanggal = collect()
+            ->concat(Setoran::where('id_rekening', $idRekening)->pluck('created_at'))
+            ->concat(Penarikan::where('id_rekening', $idRekening)->pluck('created_at'))
+            ->concat(Transfer::where('id_rekening_pengirim', $idRekening)->pluck('created_at'))
+            ->concat(Transfer::where('id_rekening_penerima', $idRekening)->pluck('created_at'))
+            ->concat(RiwayatTf::where('id_pengirim', $idRekening)->get()->map(fn($item) => $item->created_at ?? Carbon::now()))
+            ->concat(RiwayatTf::where('id_penerima', $idRekening)->get()->map(fn($item) => $item->created_at ?? Carbon::now()))
+            ->concat(Bukti_Tf::where('id_rekening', $idRekening)
+                ->where('status_verifikasi', 'berhasil')
+                ->get(['created_at', 'datetime_tgl'])
+                ->map(fn($item) => $item->created_at ?? $item->datetime_tgl ?? Carbon::now()))
+            ->filter()
+            ->sortBy(fn($value) => Carbon::parse($value)->timestamp);
+
+        return $tanggal->isEmpty() ? null : Carbon::parse($tanggal->last())->timestamp;
+    }
+
     // ======================================================
     // DASHBOARD TELLER
     // ======================================================
