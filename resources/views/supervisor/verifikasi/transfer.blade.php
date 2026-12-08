@@ -36,10 +36,11 @@
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-5 px-1 gap-4">
             <h3 class="text-[20px] sm:text-[24px] font-bold text-gray-800">Pending Verifikasi</h3>
 
-            <div class="flex bg-gray-100 p-1 rounded-xl w-full sm:w-[300px]">
+            <div class="flex bg-gray-100 p-1 rounded-xl w-full sm:w-[440px]">
                 <a href="{{ route('supervisor.verifikasi.login') }}" class="flex-1 px-2 sm:px-4 py-2 text-gray-500 font-medium text-xs sm:text-[13px] hover:text-brand-blue transition-colors text-center">Login</a>
                 <a href="{{ route('supervisor.verifikasi.registrasi') }}" class="flex-1 px-2 sm:px-4 py-2 text-gray-500 font-medium text-xs sm:text-[13px] hover:text-brand-blue transition-colors text-center">Registrasi</a>
                 <a href="{{ route('supervisor.verifikasi') }}" class="flex-1 px-2 sm:px-4 py-2 bg-white rounded-lg shadow-sm text-brand-blue font-bold text-xs sm:text-[13px] text-center transition-all">Transfer</a>
+                <a href="/supervisor/verifikasi/buku-hilang" class="flex-1 px-2 sm:px-4 py-2 text-gray-500 font-medium text-xs sm:text-[13px] hover:text-brand-blue transition-colors text-center">Buku</a>
             </div>
         </div>
 

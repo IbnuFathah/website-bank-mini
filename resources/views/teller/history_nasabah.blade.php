@@ -264,7 +264,7 @@ History Transaksi Nasabah
                 <input type="checkbox" id="checkBukuBaru" class="mt-1 w-4 h-4 text-brand-blue rounded focus:ring-brand-blue border-gray-300 cursor-pointer">
                 <label for="checkBukuBaru" class="text-xs text-amber-800 cursor-pointer font-medium leading-relaxed">
                     <span class="font-bold block text-amber-900">Buku Lama Hilang / Terbit Buku Baru?</span>
-                    Centang ini jika nasabah ganti buku fisik baru. Sistem akan mengunci saldo terakhir dan memulai cetakan dari Baris 1 buku baru.
+                    Centang jika nasabah ganti buku fisik baru. Tindakan ini memerlukan persetujuan Supervisor sebelum cetakan buku baru dapat dimulai dari Baris 1.
                 </label>
             </div>
 
@@ -322,6 +322,25 @@ History Transaksi Nasabah
         </p>
         <button type="button" onclick="tutupModalNisTidakTerdaftar()" class="w-full py-2.5 rounded-xl text-[14px] font-bold bg-red-500 hover:bg-red-600 text-white transition-colors shadow-md">
             Tutup
+        </button>
+    </div>
+</div>
+
+<!-- ================= MODAL KONFIRMASI BUKU HILANG ================= -->
+<div id="modalKonfirmasiBukuHilang" class="hidden fixed inset-0 z-[110] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 fade-in">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm overflow-hidden text-center p-6 relative">
+        <button type="button" onclick="tutupModalKonfirmasiBukuHilang()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-700 transition-colors" aria-label="Tutup">
+            <i class="ph-bold ph-x text-lg"></i>
+        </button>
+        <div class="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i class="ph-bold ph-clock text-3xl"></i>
+        </div>
+        <h3 class="font-bold text-gray-800 text-[18px] mb-2">Menunggu Persetujuan Supervisor</h3>
+        <p class="text-[13px] text-gray-600 mb-6 leading-relaxed">
+            Konfirmasi buku hilang dan penerbitan buku baru memerlukan validasi Supervisor demi keamanan serta keakuratan data nasabah. Anda tetap dapat melanjutkan aktivitas di menu lain selama proses verifikasi berlangsung.
+        </p>
+        <button type="button" onclick="tutupModalKonfirmasiBukuHilang()" class="w-full py-2.5 rounded-xl text-[14px] font-bold bg-brand-blue hover:opacity-90 text-white transition-colors shadow-md">
+            Oke, Mengerti
         </button>
     </div>
 </div>
@@ -584,8 +603,7 @@ function tutupModalCetak() {
 async function prosesCetak() {
     const noRekInput = document.getElementById('inputNoRekening').value.trim();
     const baris = document.getElementById('inputBaris').value.trim() || 1;
-    // Tangkap status checkbox (bernilai true jika dicentang, false jika tidak)
-    const isBukuBaru = document.getElementById('checkBukuBaru').checked ? 1 : 0;
+    const isBukuBaru = document.getElementById('checkBukuBaru').checked;
     const btn = document.getElementById('btnProsesCetak');
 
     if (!noRekInput) {
@@ -595,10 +613,37 @@ async function prosesCetak() {
 
     const idRekening = await verifikasiDanDapatkanNorek(noRekInput, btn);
     if (idRekening) {
-        tutupModalCetak();
-        // Tambahkan query parameter &buku_baru=${isBukuBaru}
-        window.open(`/teller/cetak-buku/${idRekening}?baris=${baris}&buku_baru=${isBukuBaru}`, '_blank');
+        if (!isBukuBaru) {
+            tutupModalCetak();
+            window.open(`/teller/cetak-buku/${idRekening}?baris=${baris}&buku_baru=0`, '_blank');
+            return;
+        }
+
+        try {
+            const response = await fetch('/teller/pengajuan-buku-hilang', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({ id_rekening: idRekening })
+            });
+
+            if (!response.ok) {
+                throw new Error('Pengajuan gagal dikirim. Silakan coba lagi.');
+            }
+
+            tutupModalCetak();
+            document.getElementById('modalKonfirmasiBukuHilang').classList.remove('hidden');
+        } catch (error) {
+            alert(error.message || 'Pengajuan gagal dikirim. Silakan coba lagi.');
+        }
     }
+}
+
+function tutupModalKonfirmasiBukuHilang() {
+    document.getElementById('modalKonfirmasiBukuHilang').classList.add('hidden');
 }
 
 // FUNGSI MODAL CETAK BIODATA
