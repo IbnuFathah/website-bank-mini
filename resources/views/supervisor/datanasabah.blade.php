@@ -2,7 +2,7 @@
 
 @section('title', 'Supervisor - Data Nasabah')
 @section('header_title', 'Selamat Datang, Supervisor!')
-@section('header_subtitle', 'Lorem Ipsum is simply dummy text of the printing.')
+@section('header_subtitle', 'Pantau performa, bimbing rekan tim, dan jaga operasional tetap lancar jaya.')
 
 @section('styles')
 <style>

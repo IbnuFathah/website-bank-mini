@@ -58,9 +58,6 @@ class rekeningController extends Controller
             // 'no_rekening' => 'required',
         ]);
 
-        $dataSiswa = DB::table('data_siswa')
-            ->where('nis', $request->nis_nip)->first();
-
         $dataEmail = Nasabah::where('email', $request->email)->first();
         $nis_nip = Nasabah::where('nis_nip', $request->nis_nip)->first();
 
@@ -68,7 +65,6 @@ class rekeningController extends Controller
         // $roleNasabah = Role::where('nama_role', 'nasabah')->first();
     if (!$nis_nip) {
         if (!$dataEmail) {
-            if ( $dataSiswa ) {
 
                         $userNasabah = User::create([
                             'name' => $request->nama_lengkap,
@@ -108,19 +104,25 @@ class rekeningController extends Controller
 
 
 
-                        if ( $request->jabatan == 'Siswa' ) {
-                            $no_rekening = '03' . $request->jurusan . $request->nis_nip;
+                         if ($request->jabatan == 'Siswa') {
+                            $no_rekening = '3' . $request->jurusan . $request->nis_nip;
                         }
-
-                        if ( $request->jabatan == 'Guru' ) {
+        
+                        if ($request->jabatan == 'Guru') {
                             $tanggal = Carbon::parse($request->tanggal_lahir)->format('Ymd');
+        
                             $urutan = Nasabah::where('jabatan', 'Guru')->count() + 1;
+                            $urutan = str_pad($urutan, 3, '0', STR_PAD_LEFT);
+        
                             $no_rekening = '01' . $tanggal . $urutan;
                         }
-
-                        if ( $request->jabatan == 'TU' ) {
+        
+                        if ($request->jabatan == 'TU') {
                             $tanggal = Carbon::parse($request->tanggal_lahir)->format('Ymd');
+        
                             $urutan = Nasabah::where('jabatan', 'TU')->count() + 1;
+                            $urutan = str_pad($urutan, 3, '0', STR_PAD_LEFT);
+        
                             $no_rekening = '02' . $tanggal . $urutan;
                         }
 
@@ -132,7 +134,6 @@ class rekeningController extends Controller
                         ]);
 
                         return redirect()->route('costumerservice.keloladata')->with('success','Data Rekening berhasil ditambah');
-                    }
         } else {
             return back()->with('failed','Email Sudah Terdaftar');
         }
@@ -189,7 +190,7 @@ class rekeningController extends Controller
         $rekening = Rekening::where('nasabah_id', $nasabah->id)->first();
 
         if ( $request->jabatan == 'Siswa' ) {
-            $no_rekening = '03' . $request->jurusan . $request->nis_nip;
+            $no_rekening = '3' . $request->jurusan . $request->nis_nip;
         }
 
         if ( $request->jabatan == 'Guru' ) {

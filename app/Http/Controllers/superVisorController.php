@@ -40,7 +40,7 @@ class superVisorController extends Controller
         $totalNasabah = User::where('role_id', 1)->get()->count();
         $nasabahTf = Bukti_Tf::latest()->get();
         $nasabahTfPending = Bukti_Tf::where('status_verifikasi', 'pending')->get();
-        $totalSaldoTabungan = Bukti_Tf::where('status_verifikasi', 'berhasil')->sum('jumlah_transfer');
+        $totalSaldoTabungan = Rekening::where('status_akun', 'aktif')->sum('saldo_saat_ini');
         $nasabahPending = Nasabah::with('rekening')
             ->whereHas('rekening', function ($query) {
                 $query->where('status_akun', 'non-aktif');

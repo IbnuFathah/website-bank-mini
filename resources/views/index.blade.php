@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BANK MINI K-ONE</title>
+    <title>BANK MINI K-ONE | SMKN 1 KAWALI</title>
     <meta name="description" content="Aplikasi Bank Mini K-One dari SMKN 1 Kawali. Sistem pengelolaan keuangan, tabungan, dan data nasabah digital untuk sekolah.">
 
     <!-- Font Google: Inter -->
@@ -47,7 +47,7 @@
     </script>
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="icon" href="{{ asset('img/bankmini2.png') }}" type="image/png">
-    <meta name="google-site-verification" content="1pN7zUA8VbuOoD5m9b8Kfq54Cr3elCQ3gDfuqzi9zMw" />
+    <meta name="google-site-verification" content="4Tcm0bVrd_irP9_Py4kQ3faglz_VHjofU7L03hrY8a0" />
 </head>
 
 <body class="font-sans text-gray-800 bg-merek-bg antialiased selection:bg-merek-kuning selection:text-white">
